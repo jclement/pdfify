@@ -6,11 +6,15 @@ Go CLI tool that converts Markdown to beautiful PDFs via Docker (pandoc + XeLaTe
 
 ## Development
 
-- **Build:** `CGO_ENABLED=0 go build -ldflags="-s -w -X main.version=dev" -o bin/pdfify ./cmd/pdfify`
-- **Test:** `go test -v -race ./...`
-- **Vet:** `go vet ./...`
-- **Format:** `go fmt ./...`
-- **Run:** `./bin/pdfify examples/basic.md`
+All builds and tasks go through `mise` — never invoke `go` directly. `mise.toml` pins the toolchain; calling `go` directly risks GOTOOLCHAIN auto-downloading a different version.
+
+- **Build:** `mise run build`
+- **Test:** `mise run test`
+- **Lint:** `mise run lint`
+- **Format:** `mise run fmt`
+- **Dev (build + run):** `mise run dev -- examples/basic.md`
+
+Keep the Go version in `mise.toml` and `go.mod` aligned (currently 1.26).
 
 ## Architecture
 

@@ -197,9 +197,32 @@ fi
 
 `)
 
-	// Lua filter for bracket protection in headings
-	b.WriteString(`# --- Lua filter for bracket protection ---
+	// Lua filter: route inline code through \codeword (bypasses \seqsplit
+	// so accent escapes like \^{} for `^` survive), and protect [] in headings.
+	b.WriteString(`# --- Lua filter for inline code + heading bracket protection ---
 cat > /tmp/bracket-filter.lua <<'LUAFILTER'
+local function escape_code(s)
+  s = s:gsub("\\", "\\textbackslash{}")
+  s = s:gsub("%%", "\\%%")
+  s = s:gsub("%#", "\\#")
+  s = s:gsub("%$", "\\$")
+  s = s:gsub("%&", "\\&")
+  s = s:gsub("_", "\\_")
+  s = s:gsub("%{", "\\{")
+  s = s:gsub("%}", "\\}")
+  s = s:gsub("~", "\\textasciitilde{}")
+  s = s:gsub("%^", "\\textasciicircum{}")
+  s = s:gsub("%[", "{[}"):gsub("%]", "{]}")
+  return s
+end
+
+function Code(c)
+  if FORMAT ~= "latex" and FORMAT ~= "pdf" then return nil end
+  local plain = c.text
+  local t = escape_code(c.text)
+  return pandoc.RawInline("latex", "\\texorpdfstring{\\codeword{" .. t .. "}}{" .. plain .. "}")
+end
+
 function Header(el)
   if FORMAT ~= "latex" and FORMAT ~= "pdf" then return nil end
   el = el:walk {
@@ -209,22 +232,6 @@ function Header(el)
         local t = s.text:gsub("%[", "{[}"):gsub("%]", "{]}")
         return pandoc.RawInline("latex", "\\texorpdfstring{" .. t .. "}{" .. plain .. "}")
       end
-    end,
-    Code = function(c)
-      local plain = c.text
-      local t = c.text
-      t = t:gsub("\\", "\\textbackslash ")
-      t = t:gsub("%%", "\\%%")
-      t = t:gsub("%#", "\\#")
-      t = t:gsub("%$", "\\$")
-      t = t:gsub("%&", "\\&")
-      t = t:gsub("_", "\\_")
-      t = t:gsub("%{", "\\{")
-      t = t:gsub("%}", "\\}")
-      t = t:gsub("~", "\\textasciitilde{}")
-      t = t:gsub("%^", "\\textasciicircum{}")
-      t = t:gsub("%[", "{[}"):gsub("%]", "{]}")
-      return pandoc.RawInline("latex", "\\texorpdfstring{\\oldtexttt{" .. t .. "}}{" .. plain .. "}")
     end
   }
   return el

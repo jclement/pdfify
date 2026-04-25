@@ -248,6 +248,10 @@ func GeneratePreamble(cfg *config.Config, t *theme.Theme) string {
 \let\oldtexttt\texttt
 \renewcommand{\texttt}[1]{{\small\oldtexttt{\seqsplit{#1}}}}
 \usepackage{seqsplit}
+% \codeword is used by the bracket-filter lua filter for inline code.
+% It bypasses \seqsplit so escaped sequences like \^{} and \textasciitilde{}
+% render correctly (seqsplit's token-by-token walk breaks accent commands).
+\newcommand{\codeword}[1]{{\small\oldtexttt{#1}}}
 \setlength{\tabcolsep}{4pt}
 
 % --- Images constrained to page ---
