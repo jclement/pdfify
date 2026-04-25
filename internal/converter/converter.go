@@ -145,14 +145,8 @@ func Convert(inputPath string, cfg *config.Config, progress Progress) (*Result, 
 	}
 	script := GenerateScript(merged, t)
 
-	// Write script to temp file in input directory
 	inputDir := filepath.Dir(absInput)
 	outputDir := filepath.Dir(absOutput)
-	scriptPath := filepath.Join(inputDir, ".pdfify-convert.sh")
-	if err := os.WriteFile(scriptPath, []byte(script), 0755); err != nil {
-		return nil, fmt.Errorf("writing conversion script: %w", err)
-	}
-	defer os.Remove(scriptPath)
 
 	// Build env vars for Docker
 	hideFirstH1 := "0"
@@ -169,11 +163,15 @@ func Convert(inputPath string, cfg *config.Config, progress Progress) (*Result, 
 		progress("Converting with pandoc + XeLaTeX", 0.30)
 	}
 
+	// Pipe the conversion script over stdin so we don't drop a temp file
+	// next to the user's markdown. The container's entrypoint is /bin/bash;
+	// "-s -- inputFile outputFile" reads the script from stdin and exposes
+	// the args as $1, $2.
 	inputFile := filepath.Base(absInput)
 	outputFile := filepath.Base(absOutput)
-	args := []string{"/work/.pdfify-convert.sh", inputFile, "/output/" + outputFile}
+	args := []string{"-s", "--", inputFile, "/output/" + outputFile}
 
-	output, err := docker.Run(inputDir, outputDir, env, args)
+	output, err := docker.Run(inputDir, outputDir, env, args, script)
 	if err != nil {
 		return nil, fmt.Errorf("conversion failed: %w\nOutput: %s", err, output)
 	}

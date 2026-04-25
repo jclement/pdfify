@@ -135,13 +135,18 @@ func Remove() error {
 // Run executes a command inside the pdfify Docker container.
 // inputDir is mounted as /work (read-only), outputDir as /output.
 // env is a map of environment variables to pass to the container.
-// script is the path to the conversion script (relative to inputDir).
-func Run(inputDir, outputDir string, env map[string]string, args []string) (string, error) {
+// args are passed as positional args to the bash entrypoint.
+// stdin, if non-empty, is piped into the container (used to feed the
+// conversion script without writing it to disk in the user's input dir).
+func Run(inputDir, outputDir string, env map[string]string, args []string, stdin string) (string, error) {
 	dockerArgs := []string{
 		"run", "--rm",
 		"-v", inputDir + ":/work:ro",
 		"-v", outputDir + ":/output",
 		"--tmpfs", "/tmp:exec",
+	}
+	if stdin != "" {
+		dockerArgs = append(dockerArgs, "-i")
 	}
 
 	for k, v := range env {
@@ -155,6 +160,9 @@ func Run(inputDir, outputDir string, env map[string]string, args []string) (stri
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
+	if stdin != "" {
+		cmd.Stdin = strings.NewReader(stdin)
+	}
 
 	if err := cmd.Run(); err != nil {
 		return stderr.String(), fmt.Errorf("docker run failed: %w\nstderr: %s", err, stderr.String())

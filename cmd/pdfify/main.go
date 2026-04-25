@@ -10,8 +10,10 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/jclement/pdfify/internal/config"
@@ -386,19 +388,33 @@ func convertFile(inputPath string, cfg *config.Config, w *ui.Writer) error {
 }
 
 func runWatchMode(inputPath string, cfg *config.Config, w *ui.Writer) error {
+	absInput, _ := filepath.Abs(inputPath)
+
+	// Route output to the user cache dir so we don't drop a PDF next to
+	// the source file just for previewing. Mirrors edit mode.
+	watchCfg := *cfg
+	watchCfg.Preview = true
+
+	cacheDir, err := os.UserCacheDir()
+	if err != nil {
+		cacheDir = filepath.Dir(absInput)
+	}
+	previewDir := filepath.Join(cacheDir, "pdfify", "preview")
+	os.MkdirAll(previewDir, 0755)
+	base := strings.TrimSuffix(filepath.Base(absInput), filepath.Ext(absInput))
+	outputPath := filepath.Join(previewDir, base+".pdf")
+	defer os.Remove(outputPath)
+
 	// Initial conversion
-	if err := convertFile(inputPath, cfg, w); err != nil {
+	if _, err := converter.Convert(inputPath, &watchCfg, func(step string, pct float64) {
+		w.Progress(pct, step)
+	}); err != nil {
 		return err
 	}
 
-	absInput, _ := filepath.Abs(inputPath)
-	outputPath := strings.TrimSuffix(absInput, filepath.Ext(absInput)) + ".pdf"
-	if cfg.Output != "" {
-		outputPath, _ = filepath.Abs(cfg.Output)
-	}
-
 	srv := server.New(absInput, outputPath, "watch", func() error {
-		return convertFile(inputPath, cfg, w)
+		_, err := converter.Convert(inputPath, &watchCfg, nil)
+		return err
 	})
 	url, err := srv.Start()
 	if err != nil {
@@ -413,19 +429,30 @@ func runWatchMode(inputPath string, cfg *config.Config, w *ui.Writer) error {
 
 	openURL(url)
 
+	sigCh := make(chan os.Signal, 1)
+	signal.Notify(sigCh, os.Interrupt, syscall.SIGTERM)
+	ticker := time.NewTicker(1 * time.Second)
+	defer ticker.Stop()
+
 	lastHash := fileHash(absInput)
 	for {
-		time.Sleep(1 * time.Second)
-		newHash := fileHash(absInput)
-		if newHash != lastHash {
-			lastHash = newHash
-			w.Info("Change detected — rebuilding...")
-			srv.NotifyRendering()
-			if err := convertFile(inputPath, cfg, w); err != nil {
-				w.Error(err.Error())
-				srv.NotifyError()
-			} else {
-				srv.NotifyReload()
+		select {
+		case <-sigCh:
+			w.Blank()
+			w.Detail("Shutting down...")
+			return nil
+		case <-ticker.C:
+			newHash := fileHash(absInput)
+			if newHash != lastHash {
+				lastHash = newHash
+				w.Info("Change detected — rebuilding...")
+				srv.NotifyRendering()
+				if _, err := converter.Convert(inputPath, &watchCfg, nil); err != nil {
+					w.Error(err.Error())
+					srv.NotifyError()
+				} else {
+					srv.NotifyReload()
+				}
 			}
 		}
 	}
@@ -470,8 +497,12 @@ func runEditMode(inputPath string, cfg *config.Config, w *ui.Writer) error {
 
 	openURL(url)
 
-	// Block until Ctrl+C
-	select {}
+	sigCh := make(chan os.Signal, 1)
+	signal.Notify(sigCh, os.Interrupt, syscall.SIGTERM)
+	<-sigCh
+	w.Blank()
+	w.Detail("Shutting down...")
+	return nil
 }
 
 // ---------------------------------------------------------------------------
