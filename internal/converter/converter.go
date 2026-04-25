@@ -94,6 +94,11 @@ func Convert(inputPath string, cfg *config.Config, progress Progress) (*Result, 
 		}
 	}
 
+	// Compute the auto-populated bottom-center footer (date + git info)
+	// before normalizing the title-banner Date below — we need to see the
+	// raw "none"/"false" sentinel to decide whether to suppress.
+	merged.BottomCenter = computeBottomCenter(absInput, merged.Date)
+
 	// Auto-set date if not specified
 	if merged.Date == "" {
 		merged.Date = "none" // suppress — user can set via frontmatter/prefs

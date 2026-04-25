@@ -42,6 +42,11 @@ type Config struct {
 	Open    bool `yaml:"-" json:"-"`
 	Preview bool `yaml:"-" json:"-"`
 	Rebuild bool `yaml:"-" json:"-"`
+
+	// BottomCenter is the auto-computed bottom-center footer string
+	// (effective date plus optional git commit info). Populated by the
+	// converter, never by user input.
+	BottomCenter string `yaml:"-" json:"-"`
 }
 
 // PaperDimensions maps paper size names to LaTeX geometry strings.

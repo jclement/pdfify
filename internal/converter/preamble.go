@@ -197,6 +197,10 @@ func GeneratePreamble(cfg *config.Config, t *theme.Theme) string {
 		escaped := latexEscape(cfg.Footer)
 		b.WriteString(fmt.Sprintf("\\fancyfoot[L]{\\color{gray}\\small %s}\n", escaped))
 	}
+	if cfg.BottomCenter != "" {
+		escaped := latexEscape(cfg.BottomCenter)
+		b.WriteString(fmt.Sprintf("\\fancyfoot[C]{\\color{gray}\\small %s}\n", escaped))
+	}
 	b.WriteString("\\fancyfoot[R]{\\color{gray}\\small Page \\thepage\\ of \\pageref*{LastPage}}\n")
 
 	// Plain page style (for title/TOC pages)
@@ -204,6 +208,10 @@ func GeneratePreamble(cfg *config.Config, t *theme.Theme) string {
 	if cfg.Footer != "" {
 		escaped := latexEscape(cfg.Footer)
 		b.WriteString(fmt.Sprintf("\\fancyfoot[L]{\\color{gray}\\small %s}", escaped))
+	}
+	if cfg.BottomCenter != "" {
+		escaped := latexEscape(cfg.BottomCenter)
+		b.WriteString(fmt.Sprintf("\\fancyfoot[C]{\\color{gray}\\small %s}", escaped))
 	}
 	b.WriteString("\\fancyfoot[R]{\\color{gray}\\small Page \\thepage\\ of \\pageref*{LastPage}}}\n")
 
