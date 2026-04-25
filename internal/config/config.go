@@ -186,7 +186,7 @@ func (c *Config) Validate() error {
 		return fmt.Errorf("number-from must be 1-4, got %d", c.NumberFrom)
 	}
 	if c.Theme != "" {
-		validThemes := []string{"default", "party"}
+		validThemes := []string{"default", "party", "terminal"}
 		found := false
 		for _, t := range validThemes {
 			if c.Theme == t {
@@ -273,7 +273,7 @@ func GeneratePreferencesFile(existing *Config) string {
 `)
 	writeStringPref(&b, "paper_size", existing.PaperSize, defaults.PaperSize,
 		"Paper size: "+strings.Join(ValidPaperSizes(), ", "))
-	writeStringPref(&b, "theme", existing.Theme, defaults.Theme, "Theme: default, party")
+	writeStringPref(&b, "theme", existing.Theme, defaults.Theme, "Theme: default, party, terminal")
 
 	return b.String()
 }

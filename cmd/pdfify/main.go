@@ -104,7 +104,7 @@ Examples:
 	root.Flags().Bool("page-break", false, "Enable page breaks before top sections")
 	root.Flags().Bool("no-page-break", false, "Disable page breaks before top sections")
 	root.Flags().String("paper", "", "Paper size: letter, a4, a5, legal, executive")
-	root.Flags().String("theme", "", "Visual theme: default, party")
+	root.Flags().String("theme", "", "Visual theme: default, party, terminal")
 
 	if err := root.Execute(); err != nil {
 		w.Error(err.Error())

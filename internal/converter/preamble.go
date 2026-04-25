@@ -47,6 +47,22 @@ func GeneratePreamble(cfg *config.Config, t *theme.Theme) string {
 	writeColor(&b, "quotecallfg", t.QuoteFg)
 	writeColor(&b, "linkcolor", t.LinkColor)
 
+	// Optional theme colors (only emitted if the theme uses them, to keep
+	// the preamble minimal for themes that don't).
+	if t.BlockHeadings {
+		writeColor(&b, "h1bg", t.H1Bg)
+		writeColor(&b, "h2bg", t.H2Bg)
+		writeColor(&b, "headingfg", t.HeadingFg)
+	}
+	if t.CalloutBodyColor != "" {
+		writeColor(&b, "calloutbody", t.CalloutBodyColor)
+	}
+	titleFg := t.TitleFg
+	if titleFg == "" {
+		titleFg = "000000"
+	}
+	writeColor(&b, "titlefg", titleFg)
+
 	// --- Code block styling ---
 	b.WriteString(`
 % --- Code block wrapping and styling ---
@@ -102,7 +118,7 @@ func GeneratePreamble(cfg *config.Config, t *theme.Theme) string {
     skipbelow=12pt,
     roundcorner=0pt
   ]
-  \textbf{\color{#2}#3}\par\smallskip\setlength{\parindent}{0pt}
+  \textbf{\color{#2}#3}\par\smallskip\setlength{\parindent}{0pt}<<CALLOUT_BODY_COLOR>>
 }{%
   \end{mdframed}
 }
@@ -166,11 +182,51 @@ func GeneratePreamble(cfg *config.Config, t *theme.Theme) string {
 	if t.H1SmallCaps {
 		scshape = "\\scshape"
 	}
-	b.WriteString(fmt.Sprintf("\\titleformat{\\section}\n  {\\LARGE\\headingfont\\bfseries\\color{accentdark}\\addfontfeatures{LetterSpace=%d}%s}\n  {\\thesection}{0.5em}{}[\\vspace{2pt}{\\color{headrulecolor}\\titlerule[1pt]}]\n", t.H1LetterSpace, scshape))
+	if t.BlockHeadings {
+		// Full-width filled bar via colorbox wrapped around the heading
+		// content. We use \colorbox + \parbox to get a contiguous bar that
+		// titlesec can handle in the format slot (mdframed creates real
+		// paragraph breaks that titlesec rejects).
+		b.WriteString(`\newcommand{\sectionbar}[1]{%
+  \par\noindent
+  \colorbox{h1bg}{%
+    \parbox{\dimexpr\linewidth-2\fboxsep}{%
+      \color{headingfg}\Large\headingfont\bfseries\strut\thesection\enspace #1\strut%
+    }%
+  }%
+  \par
+}
+\titleformat{\section}[block]
+  {}
+  {}
+  {0em}
+  {\sectionbar}
+`)
+	} else {
+		b.WriteString(fmt.Sprintf("\\titleformat{\\section}\n  {\\LARGE\\headingfont\\bfseries\\color{accentdark}\\addfontfeatures{LetterSpace=%d}%s}\n  {\\thesection}{0.5em}{}[\\vspace{2pt}{\\color{headrulecolor}\\titlerule[1pt]}]\n", t.H1LetterSpace, scshape))
+	}
 	b.WriteString("\\titlespacing*{\\section}{0pt}{20pt}{10pt}\n\n")
 
 	// H2
-	b.WriteString("\\titleformat{\\subsection}\n  {\\Large\\headingfont\\bfseries\\color{accentdark}\\addfontfeatures{LetterSpace=-1}}\n  {\\thesubsection}{0.5em}{}\n")
+	if t.BlockHeadings {
+		b.WriteString(`\newcommand{\subsectionbar}[1]{%
+  \par\noindent
+  \colorbox{h2bg}{%
+    \parbox{\dimexpr\linewidth-2\fboxsep}{%
+      \color{headingfg}\large\headingfont\bfseries\strut\thesubsection\enspace #1\strut%
+    }%
+  }%
+  \par
+}
+\titleformat{\subsection}[block]
+  {}
+  {}
+  {0em}
+  {\subsectionbar}
+`)
+	} else {
+		b.WriteString("\\titleformat{\\subsection}\n  {\\Large\\headingfont\\bfseries\\color{accentdark}\\addfontfeatures{LetterSpace=-1}}\n  {\\thesubsection}{0.5em}{}\n")
+	}
 	b.WriteString("\\titlespacing*{\\subsection}{0pt}{16pt}{8pt}\n\n")
 
 	// H3
@@ -324,20 +380,48 @@ func GeneratePreamble(cfg *config.Config, t *theme.Theme) string {
 \renewcommand{\thesubsection}{\arabic{subsection}}
 \renewcommand{\thesubsubsection}{\thesubsection.\arabic{subsubsection}}
 `)
-			b.WriteString(fmt.Sprintf("\\titleformat{\\section}\n  {\\LARGE\\headingfont\\bfseries\\color{accentdark}\\addfontfeatures{LetterSpace=%d}%s}\n  {}{0em}{}[\\vspace{2pt}{\\color{headrulecolor}\\titlerule[1pt]}]\n", t.H1LetterSpace, scshape))
+			if t.BlockHeadings {
+				// h1bar already takes #1 (the title); thesection is empty
+				// in this branch so it's just whitespace before the title.
+				b.WriteString(`\titleformat{\section}[block]
+  {}
+  {}
+  {0em}
+  {\sectionbar}
+`)
+			} else {
+				b.WriteString(fmt.Sprintf("\\titleformat{\\section}\n  {\\LARGE\\headingfont\\bfseries\\color{accentdark}\\addfontfeatures{LetterSpace=%d}%s}\n  {}{0em}{}[\\vspace{2pt}{\\color{headrulecolor}\\titlerule[1pt]}]\n", t.H1LetterSpace, scshape))
+			}
 			b.WriteString("\\makeatother\n")
 		}
 		if cfg.NumberFrom >= 3 {
 			b.WriteString(`\renewcommand{\thesubsection}{}
 \renewcommand{\thesubsubsection}{\arabic{subsubsection}}
-\titleformat{\subsection}
+`)
+			if t.BlockHeadings {
+				b.WriteString(`\titleformat{\subsection}[block]
+  {}
+  {}
+  {0em}
+  {\subsectionbar}
+`)
+			} else {
+				b.WriteString(`\titleformat{\subsection}
   {\Large\headingfont\bfseries\color{accentdark}\addfontfeatures{LetterSpace=-1}}
   {}{0em}{}
 `)
+			}
 		}
 	}
 
-	return b.String()
+	// Substitute the optional callout body color marker.
+	out := b.String()
+	if t.CalloutBodyColor != "" {
+		out = strings.ReplaceAll(out, "<<CALLOUT_BODY_COLOR>>", "\\color{calloutbody}")
+	} else {
+		out = strings.ReplaceAll(out, "<<CALLOUT_BODY_COLOR>>", "")
+	}
+	return out
 }
 
 // GenerateTitleBanner returns LaTeX for the title page banner.
@@ -359,16 +443,16 @@ func GenerateTitleBanner(cfg *config.Config) string {
 	b.WriteString("      \\hspace*{0.3in}\\begin{minipage}{\\dimexpr\\textwidth}%\n")
 	b.WriteString("        \\vspace{20pt}%\n")
 
-	b.WriteString(fmt.Sprintf("        {\\fontsize{28}{34}\\selectfont\\bfseries\\color{black}%s}\\\\[6pt]%%\n", latexEscape(cfg.Title)))
+	b.WriteString(fmt.Sprintf("        {\\fontsize{28}{34}\\selectfont\\bfseries\\color{titlefg}%s}\\\\[6pt]%%\n", latexEscape(cfg.Title)))
 
 	if cfg.Subtitle != "" {
-		b.WriteString(fmt.Sprintf("        {\\fontsize{14}{18}\\selectfont\\color{black}%s}\\\\[8pt]%%\n", latexEscape(cfg.Subtitle)))
+		b.WriteString(fmt.Sprintf("        {\\fontsize{14}{18}\\selectfont\\color{titlefg}%s}\\\\[8pt]%%\n", latexEscape(cfg.Subtitle)))
 	}
 	if cfg.Author != "" {
-		b.WriteString(fmt.Sprintf("        {\\fontsize{11}{14}\\selectfont\\color{black}%s}\\\\[6pt]%%\n", latexEscape(cfg.Author)))
+		b.WriteString(fmt.Sprintf("        {\\fontsize{11}{14}\\selectfont\\color{titlefg}%s}\\\\[6pt]%%\n", latexEscape(cfg.Author)))
 	}
 	if cfg.Date != "" {
-		b.WriteString(fmt.Sprintf("        {\\fontsize{10}{12}\\selectfont\\color{black}%s}\\\\[4pt]%%\n", latexEscape(cfg.Date)))
+		b.WriteString(fmt.Sprintf("        {\\fontsize{10}{12}\\selectfont\\color{titlefg}%s}\\\\[4pt]%%\n", latexEscape(cfg.Date)))
 	}
 
 	b.WriteString("        \\vspace{6pt}%\n")

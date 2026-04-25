@@ -28,6 +28,10 @@ type Theme struct {
 	ExampleBg, ExampleBar, ExampleFg string
 	QuoteBg, QuoteBar, QuoteFg       string
 
+	// CalloutBodyColor optionally overrides callout body text color.
+	// Empty means inherit page default (black-on-white themes).
+	CalloutBodyColor string
+
 	// Fonts
 	MainFont    string
 	MonoFont    string
@@ -36,6 +40,21 @@ type Theme struct {
 	// Heading style
 	H1LetterSpace int
 	H1SmallCaps   bool
+
+	// BlockHeadings makes H1/H2 render as full-width filled bars
+	// (white-on-dark) instead of colored text with an underline. When set,
+	// H1Bg, H2Bg, and HeadingFg are required.
+	BlockHeadings bool
+	H1Bg          string
+	H2Bg          string
+	HeadingFg     string
+
+	// TitleFg overrides the title-banner text color. Empty = black.
+	TitleFg string
+
+	// HighlightStyle is the pandoc syntax-highlighting style. Empty = "tango".
+	// Use "breezedark", "zenburn", or "nord" for dark code blocks.
+	HighlightStyle string
 
 	// Link color (same as accent by default)
 	LinkColor string
@@ -68,6 +87,8 @@ func Get(name string) *Theme {
 		return DefaultTheme()
 	case "party":
 		return PartyTheme()
+	case "terminal":
+		return TerminalTheme()
 	default:
 		return nil
 	}
@@ -75,7 +96,7 @@ func Get(name string) *Theme {
 
 // Names returns all available theme names.
 func Names() []string {
-	return []string{"default", "party"}
+	return []string{"default", "party", "terminal"}
 }
 
 // DefaultTheme returns the clean, professional default theme.
@@ -153,5 +174,55 @@ func PartyTheme() *Theme {
 		MermaidPrimaryText:   "#1E293B",
 		MermaidLineColor:     "#A78BFA",
 		MermaidPalette:       "#7C3AED,#EC4899,#F59E0B,#10B981,#3B82F6,#EF4444",
+	}
+}
+
+// TerminalTheme returns an uber-technical, screen-oriented theme: mono
+// throughout (Roboto Mono), white-on-black H1 bars, white-on-dark-gray H2
+// bars, dark code blocks with breezedark syntax highlighting, and dark
+// callouts. Optimized for screen reading, not print.
+func TerminalTheme() *Theme {
+	return &Theme{
+		Name:        "terminal",
+		Description: "Uber-technical mono — white-on-black headings, dark code blocks. Screen-only.",
+
+		Accent:        "B91C1C",
+		AccentDark:    "0F172A",
+		CodeBg:        "0D1117",
+		CodeBorder:    "30363D",
+		HeadRuleColor: "30363D",
+		TitleBg:       "0D1117",
+		TableRowGray:  "F1F5F9",
+
+		InfoBg: "0F1623", InfoBar: "3B82F6", InfoFg: "93C5FD",
+		TipBg: "0F1A14", TipBar: "22C55E", TipFg: "86EFAC",
+		WarningBg: "1A1409", WarningBar: "F59E0B", WarningFg: "FCD34D",
+		DangerBg: "1A0E0F", DangerBar: "EF4444", DangerFg: "FCA5A5",
+		ExampleBg: "140F20", ExampleBar: "8B5CF6", ExampleFg: "DDD6FE",
+		QuoteBg: "0F1115", QuoteBar: "6B7280", QuoteFg: "CBD5E1",
+		CalloutBodyColor: "E2E8F0",
+
+		MainFont:    "Roboto Mono",
+		MonoFont:    "Roboto Mono",
+		HeadingFont: "Roboto Mono",
+
+		H1LetterSpace: 0,
+		H1SmallCaps:   false,
+		BlockHeadings: true,
+		H1Bg:          "000000",
+		H2Bg:          "1F2937",
+		HeadingFg:     "FFFFFF",
+		TitleFg:       "FFFFFF",
+
+		HighlightStyle: "breezedark",
+
+		LinkColor: "F87171",
+
+		MermaidTheme:         "dark",
+		MermaidPrimaryColor:  "#0D1117",
+		MermaidPrimaryBorder: "#30363D",
+		MermaidPrimaryText:   "#E2E8F0",
+		MermaidLineColor:     "#6B7280",
+		MermaidPalette:       "#B91C1C,#3B82F6,#F59E0B,#22C55E,#8B5CF6,#F87171",
 	}
 }

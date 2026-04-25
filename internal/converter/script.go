@@ -289,6 +289,11 @@ LUAFILTER
 		numberFlags = "--number-sections"
 	}
 
+	highlightStyle := t.HighlightStyle
+	if highlightStyle == "" {
+		highlightStyle = "tango"
+	}
+
 	b.WriteString(fmt.Sprintf(`# --- Pandoc ---
 pandoc "$TEMP_MD" \
     -o "$OUTPUT_FILE" \
@@ -302,12 +307,12 @@ pandoc "$TEMP_MD" \
     -V monofont="%s" \
     %s \
     %s \
-    --highlight-style=tango \
+    --highlight-style=%s \
     -H /tmp/preamble.tex \
     --standalone
 
 rm -f "$TEMP_MD" /tmp/mermaid-*.mmd /tmp/mermaid-*.png /tmp/preamble.tex /tmp/bracket-filter.lua
-`, geometry, t.MainFont, t.MonoFont, tocFlags, numberFlags))
+`, geometry, t.MainFont, t.MonoFont, tocFlags, numberFlags, highlightStyle))
 
 	_ = escapedPreamble // used in heredoc above
 
