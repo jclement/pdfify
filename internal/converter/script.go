@@ -223,6 +223,39 @@ function Code(c)
   return pandoc.RawInline("latex", "\\texorpdfstring{\\codeword{" .. t .. "}}{" .. plain .. "}")
 end
 
+-- Render fenced "diff" code blocks with red removals / green additions.
+-- We bypass pandoc's standard syntax-highlighting tokens (which would
+-- otherwise color "-" lines green via StringTok and "+" lines black via
+-- VariableTok in the tango style -- unintuitive for diffs).
+function CodeBlock(cb)
+  if FORMAT ~= "latex" and FORMAT ~= "pdf" then return nil end
+  local is_diff = false
+  for _, cls in ipairs(cb.classes) do
+    if cls == "diff" then is_diff = true; break end
+  end
+  if not is_diff then return nil end
+
+  local out = { "\\begin{Shaded}", "\\begin{Highlighting}[]" }
+  local text = cb.text
+  if not text:find("\n$") then text = text .. "\n" end
+  for line in text:gmatch("([^\n]*)\n") do
+    -- Inside fvextra Verbatim with commandchars=\\\{\}, only \, {, } are
+    -- special. Everything else (#, $, &, _, ^, ~, %) renders literally.
+    local esc = line:gsub("\\", "\\textbackslash{}"):gsub("{", "\\{"):gsub("}", "\\}")
+    local first = line:sub(1, 1)
+    if first == "-" then
+      table.insert(out, "\\diffremovedline{" .. esc .. "}")
+    elseif first == "+" then
+      table.insert(out, "\\diffaddedline{" .. esc .. "}")
+    else
+      table.insert(out, esc)
+    end
+  end
+  table.insert(out, "\\end{Highlighting}")
+  table.insert(out, "\\end{Shaded}")
+  return pandoc.RawBlock("latex", table.concat(out, "\n"))
+end
+
 function Header(el)
   if FORMAT ~= "latex" and FORMAT ~= "pdf" then return nil end
   el = el:walk {

@@ -79,6 +79,12 @@ func GeneratePreamble(cfg *config.Config, t *theme.Theme) string {
   \end{mdframed}
 }
 
+% --- Diff block colors (used by the bracket-filter lua filter) ---
+\definecolor{diffadded}{HTML}{1F7A3D}
+\definecolor{diffremoved}{HTML}{C41E3A}
+\newcommand{\diffaddedline}[1]{\textcolor{diffadded}{#1}}
+\newcommand{\diffremovedline}[1]{\textcolor{diffremoved}{#1}}
+
 % --- Callout environments ---
 \newenvironment{calloutbase}[3]{%
   \begin{mdframed}[
