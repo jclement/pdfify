@@ -420,8 +420,10 @@ func runWatchMode(inputPath string, cfg *config.Config, w *ui.Writer) error {
 		if newHash != lastHash {
 			lastHash = newHash
 			w.Info("Change detected — rebuilding...")
+			srv.NotifyRendering()
 			if err := convertFile(inputPath, cfg, w); err != nil {
 				w.Error(err.Error())
+				srv.NotifyError()
 			} else {
 				srv.NotifyReload()
 			}

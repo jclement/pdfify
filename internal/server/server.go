@@ -125,6 +125,18 @@ func (s *Server) NotifyReload() {
 	s.notifyClients("pdf-ready")
 }
 
+// NotifyRendering tells connected clients that a render has started so they
+// can show a progress indicator until the next pdf-ready/pdf-error event.
+func (s *Server) NotifyRendering() {
+	s.notifyClients("rendering")
+}
+
+// NotifyError tells connected clients the render failed so they can clear
+// any in-progress indicator.
+func (s *Server) NotifyError() {
+	s.notifyClients("pdf-error")
+}
+
 func (s *Server) notifyClients(msg string) {
 	s.clientsMu.Lock()
 	defer s.clientsMu.Unlock()
@@ -293,6 +305,7 @@ func (s *Server) handleGeneratePDF(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	s.notifyClients("rendering")
 	go func() {
 		if err := s.onConvert(); err != nil {
 			slog.Error("PDF generation failed", "err", err)

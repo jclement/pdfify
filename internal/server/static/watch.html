@@ -13,9 +13,20 @@
             border-bottom: 1px solid #45475a;
         }
         .toolbar .filename { font-weight: 600; color: #89b4fa; }
-        .toolbar .status { margin-left: auto; font-size: 12px; color: #6c7086; }
+        .toolbar .status {
+            margin-left: auto; font-size: 12px; color: #6c7086;
+            display: inline-flex; align-items: center; gap: 6px;
+        }
         .toolbar .status.connected { color: #a6e3a1; }
         .toolbar .status.connecting { color: #f9e2af; }
+        .toolbar .status.rendering { color: #89b4fa; }
+        .toolbar .status.error { color: #f38ba8; }
+        .spinner {
+            width: 10px; height: 10px; border-radius: 50%;
+            border: 2px solid currentColor; border-top-color: transparent;
+            animation: spin 0.8s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
         iframe {
             width: 100%; height: calc(100vh - 40px); border: none; background: white;
         }
@@ -36,7 +47,14 @@
     <script>
         const viewer = document.getElementById('viewer');
         const status = document.getElementById('status');
-        let currentHash = '';
+        let renderStart = 0;
+
+        function setStatus(cls, text, withSpinner) {
+            status.className = 'status ' + cls;
+            status.innerHTML = (withSpinner ? '<span class="spinner"></span>' : '') +
+                '<span></span>';
+            status.lastChild.textContent = text;
+        }
 
         // Load initial PDF with token
         viewer.src = apiURL('/pdf') + '#toolbar=0&navpanes=0';
@@ -44,18 +62,25 @@
         function connect() {
             const es = new EventSource(apiURL('/events'));
             es.onopen = () => {
-                status.textContent = 'watching';
-                status.className = 'status connected';
+                setStatus('connected', 'watching');
             };
             es.onmessage = (e) => {
-                if (e.data === 'reload' || e.data === 'pdf-ready') {
+                if (e.data === 'rendering') {
+                    renderStart = Date.now();
+                    setStatus('rendering', 'rendering...', true);
+                } else if (e.data === 'reload' || e.data === 'pdf-ready') {
                     viewer.src = apiURL('/pdf') + '&t=' + Date.now() + '#toolbar=0&navpanes=0';
-                    status.textContent = 'updated ' + new Date().toLocaleTimeString();
+                    const elapsed = renderStart ? ((Date.now() - renderStart) / 1000).toFixed(1) + 's' : '';
+                    const time = new Date().toLocaleTimeString();
+                    setStatus('connected', 'updated ' + time + (elapsed ? ' (' + elapsed + ')' : ''));
+                    renderStart = 0;
+                } else if (e.data === 'pdf-error') {
+                    setStatus('error', 'render failed — check terminal');
+                    renderStart = 0;
                 }
             };
             es.onerror = () => {
-                status.textContent = 'reconnecting...';
-                status.className = 'status connecting';
+                setStatus('connecting', 'reconnecting...');
                 es.close();
                 setTimeout(connect, 2000);
             };
