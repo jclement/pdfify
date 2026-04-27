@@ -216,9 +216,27 @@ local function escape_code(s)
   return s
 end
 
+-- escape_plain escapes the LaTeX-tokenization-special chars in the
+-- texorpdfstring plain (PDF-bookmark) argument. Without this, "%" in inline
+-- code (e.g. URL-encoded "%20") starts a LaTeX comment that eats the
+-- closing brace and crashes the build.
+local function escape_plain(s)
+  s = s:gsub("\\", "\\textbackslash{}")
+  s = s:gsub("%%", "\\%%")
+  s = s:gsub("%#", "\\#")
+  s = s:gsub("%$", "\\$")
+  s = s:gsub("%&", "\\&")
+  s = s:gsub("_", "\\_")
+  s = s:gsub("%{", "\\{")
+  s = s:gsub("%}", "\\}")
+  s = s:gsub("~", "\\textasciitilde{}")
+  s = s:gsub("%^", "\\textasciicircum{}")
+  return s
+end
+
 function Code(c)
   if FORMAT ~= "latex" and FORMAT ~= "pdf" then return nil end
-  local plain = c.text
+  local plain = escape_plain(c.text)
   local t = escape_code(c.text)
   return pandoc.RawInline("latex", "\\texorpdfstring{\\codeword{" .. t .. "}}{" .. plain .. "}")
 end
@@ -261,7 +279,7 @@ function Header(el)
   el = el:walk {
     Str = function(s)
       if s.text:find("[%[%]]") then
-        local plain = s.text
+        local plain = escape_plain(s.text)
         local t = s.text:gsub("%[", "{[}"):gsub("%]", "{]}")
         return pandoc.RawInline("latex", "\\texorpdfstring{" .. t .. "}{" .. plain .. "}")
       end
